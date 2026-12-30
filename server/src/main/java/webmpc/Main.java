@@ -65,6 +65,14 @@ public class Main {
 
     static class FileHandler implements HttpHandler {
         public void handle(HttpExchange e) throws IOException {
+            if (e.getRequestMethod().equals("OPTIONS")) {
+                e.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
+                e.getResponseHeaders().add("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+                e.getResponseHeaders().add("Access-Control-Max-Age", "3600");
+                e.sendResponseHeaders(204, -1);
+                e.getResponseBody().close();
+                return;
+            }
             String path = e.getRequestURI().getPath();
             if (path.equals("/")) path = "/index.html";
             if (path.startsWith("/api/")) { e.sendResponseHeaders(404, 0); e.getResponseBody().close(); return; }
@@ -77,6 +85,7 @@ public class Main {
             String ext = path.contains(".html") ? "text/html" : path.contains(".js") ? "application/javascript" : path.contains(".css") ? "text/css" : "text/plain";
             byte[] bytes = Files.readAllBytes(file);
             e.getResponseHeaders().add("Content-Type", ext);
+            e.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
             e.sendResponseHeaders(200, bytes.length);
             e.getResponseBody().write(bytes);
             e.getResponseBody().close();
@@ -167,9 +176,12 @@ public class Main {
     }
 
     static String playersJSON(Map<String, Integer> map) {
-        StringBuilder s = new StringBuilder();
-        for (Map.Entry<String, Integer> e : map.entrySet())
-            s.append(s.length() == 0 ? "" : ",").append("\"" + e.getKey() + "\":" + e.getValue());
+        StringBuilder s = new StringBuilder("{");
+        for (Map.Entry<String, Integer> e : map.entrySet()) {
+            if (s.length() > 1) s.append(",");
+            s.append("\"" + e.getKey() + "\":" + e.getValue());
+        }
+        s.append("}");
         return s.toString();
     }
 
@@ -185,6 +197,9 @@ public class Main {
     static void respond(HttpExchange e, String json) throws IOException {
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         e.getResponseHeaders().add("Content-Type", "application/json");
+        e.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
+        e.getResponseHeaders().add("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+        e.getResponseHeaders().add("Access-Control-Allow-Headers", "Content-Type,Authorization");
         e.sendResponseHeaders(200, bytes.length);
         e.getResponseBody().write(bytes);
         e.getResponseBody().close();

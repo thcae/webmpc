@@ -20,6 +20,24 @@ let gameState = { pool: 0, clicks: 0, generators: 1 };
 let clicksTotal = 0;
 let saved = false;
 
+// host/join panel elements
+const HOST_IP = document.getElementById('hostIp');
+const HOST_PORT = document.getElementById('hostPort');
+
+// ---------- dark mode toggle ----------
+function applyTheme(theme) {
+  document.body.dataset.theme = theme;
+  const btn = document.getElementById('themeBtn');
+  btn.textContent = theme === 'dark' ? '🌘 Dark mode' : '🌒 Light mode';
+}
+const savedTheme = localStorage.getItem('webmpc-theme') || 'dark';
+applyTheme(savedTheme);
+document.getElementById('themeBtn').addEventListener('click', () => {
+  const next = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('webmpc-theme', next);
+  applyTheme(next);
+});
+
 function loadSingle() {
   const raw = localStorage.getItem('webmpc-singleplayer');
   if (raw) {
@@ -41,12 +59,32 @@ function fetchJson(url, opts) {
 
 // Multiplayer: talk to the server at the entered IP/port.
 function apiBase() {
-  // Same-origin when the server serves the client; otherwise use the entered IP.
   if (hostIp && hostPort) return `http://${hostIp}:${hostPort}`;
-  return '';
+  if (location.protocol === 'http:' || location.protocol === 'https:') return '';
+  return '';   // file:// with no actual server — never fall back to an unverified port
+}
+
+// Find an actual running WebMPC game server on localhost.
+// Only ports that answer with a valid /api/state JSON (pool + clicks) count.
+// Returns { host, port } if found, or null if no game server is running.
+async function findServer() {
+  const host = '127.0.0.1';
+  for (let p = 8080; p < 8080 + 20; p++) {
+    try {
+      const r = await fetch(`http://${host}:${p}/api/state?roomId=co-op-room`);
+      if (r.ok) {
+        const j = await r.json();
+        if (j && typeof j.pool === 'number' && typeof j.clicks === 'number' && typeof j.generators === 'number') {
+          return { host, port: p };
+        }
+      }
+    } catch (e) { /* nothing on this port */ }
+  }
+  return null;
 }
 function loadState() {
   if (mode === 'multi') {
+    if (!hostIp || !hostPort) return Promise.resolve();
     return fetchJson(`${apiBase()}/api/state?roomId=${encodeURIComponent(room())}`).then(s => {
       if (s) { gameState.pool = s.pool; gameState.clicks = s.clicks; gameState.generators = s.generators; }
     });
@@ -64,16 +102,18 @@ function render() {
   clicks.textContent = gameState.clicks;
   generators.textContent = gameState.generators;
   rate.textContent = (1.5 * gameState.generators).toFixed(1) + '/s';
-  status.textContent = mode === 'single' ? 'singleplayer — local save' : `multiplayer @ ${hostIp || 'self'}:${hostPort || '8080'} room=${room()}`;
+  status.textContent = mode === 'single' ? 'singleplayer — local save' : (hostPort ? `multiplayer @ ${hostIp}:${hostPort} room=${room()}` : 'multiplayer — no game server running');
 }
 
 function clickNow() {
   if (mode === 'single') {
     gameState.pool += 1.0; gameState.clicks += 1; clicksTotal++;
     render(); draw();
-  } else {
+  } else if (hostPort) {
     fetchJson(`${apiBase()}/api/click?roomId=${encodeURIComponent(room())}`, { method: 'POST' })
       .then(s => { if (s) { gameState.pool = s.pool; gameState.clicks = s.clicks; render(); draw(); } });
+  } else {
+    status.textContent = 'no game server running — start it with ./run.sh';
   }
 }
 function buyGenerator() {
@@ -81,9 +121,11 @@ function buyGenerator() {
     gameState.generators += 1;
     gameState.pool += 1.5;
     render(); draw();
-  } else {
+  } else if (hostPort) {
     fetchJson(`${apiBase()}/api/idle?roomId=${encodeURIComponent(room())}`, { method: 'POST' })
       .then(s => { if (s) { gameState.pool = s.pool; render(); draw(); } });
+  } else {
+    status.textContent = 'no game server running — start it with ./run.sh';
   }
 }
 
@@ -139,12 +181,23 @@ document.getElementById('multiplayerBtn').addEventListener('click', () => {
   showScreen('mp');
 });
 
-document.getElementById('hostBtn').addEventListener('click', () => {
+document.getElementById('hostBtn').addEventListener('click', async () => {
   mode = 'multi';
-  hostIp = ''; hostPort = ''; roomId = 'co-op-room';
+  hostIp = ''; roomId = 'co-op-room';
+  status.textContent = 'checking for a running game server...';
   showScreen('game');
-  status.textContent = 'hosting — server must be running on this machine';
-  render(); draw();
+  const found = await findServer();
+  if (found) {
+    hostIp = found.host;
+    hostPort = String(found.port);
+    status.textContent = `using game server on ${found.host}:${found.port}`;
+    loadState().then(() => render());
+  } else {
+    hostIp = '';
+    hostPort = '';
+    status.textContent = 'no game server running — start it with ./run.sh (it picks a free port)';
+    render(); draw();
+  }
 });
 
 document.getElementById('joinBtn').addEventListener('click', () => {
