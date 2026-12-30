@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebMPC — Co-op Idle Clicker</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <main id="app">
+    <header>
+      <h1>WebMPC</h1>
+      <p id="subtitle">Co-op 2D Idle Clicker</p>
+    </header>
+
+    <section id="menu">
+      <button id="singleplayerBtn">Singleplayer</button>
+      <button id="multiplayerBtn">Multiplayer</button>
+    </section>
+
+    <section id="mp" hidden>
+      <h2>Multiplayer</h2>
+      <button id="hostBtn">Host</button>
+      <button id="joinBtn">Join</button>
+      <div id="joinForm" hidden>
+        <label>IP</label><input id="hostIp" type="text" placeholder="host IP / hostname" />
+        <label>Port</label><input id="hostPort" type="number" placeholder="port" value="8080" />
+        <button id="joinConfirm">Join</button>
+      </div>
+    </section>
+
+    <section id="game" hidden>
+      <canvas id="canvas" width="800" height="400"></canvas>
+      <section id="hud">
+        <div class="pool-box"><h3>Pool</h3><span id="pool">0.0</span></div>
+        <div class="pool-box"><h3>Clicks</h3><span id="clicks">0</span></div>
+        <div class="pool-box"><h3>Generators</h3><span id="generators">1</span></div>
+        <div class="pool-box"><h3>Per-second</h3><span id="rate">0.0</span></div>
+      </section>
+      <div id="actions">
+        <button id="clickBtn">Click</button>
+        <button id="buyBtn">Buy generator</button>
+        <button id="saveBtn">Save</button>
+        <button id="backBtn">Menu</button>
+      </div>
+      <div class="status" id="status"></div>
+    </section>
+  </main>
+  <script src="/js/game.js"></script>
+</body>
+</html>
